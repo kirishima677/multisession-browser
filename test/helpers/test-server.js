@@ -24,8 +24,37 @@ async function startTestServer() {
     exp: Math.floor(Date.now() / 1000) + 7200,
   });
   let responseHits = 0;
+  let scriptHits = 0;
   const pdfRequestCookies = [];
   server = http.createServer((req, res) => {
+    if (req.url.startsWith("/script-page")) {
+      const role = req.url.endsWith("-b") ? "b" : "a";
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.end(`<!doctype html><title>JavaScript fixture ${role}</title><h1>Scripts ${role}</h1>
+        <script src="/script-fixture.js?role=${role}"></script>
+        <script type="module" src="/script-module?role=${role}"></script>
+        <script>window.inlineOnly = true;</script>`);
+      return;
+    }
+    if (
+      req.url.startsWith("/script-fixture.js") ||
+      req.url.startsWith("/script-module") ||
+      req.url.startsWith("/script-lazy.js")
+    ) {
+      scriptHits++;
+      const url = new URL(req.url, "http://localhost");
+      res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      if (url.pathname === "/script-module")
+        res.end(
+          `export const role = '${url.searchParams.get("role")}'; globalThis.moduleRole = role;`,
+        );
+      else
+        res.end(
+          `globalThis.scriptRole = '${url.searchParams.get("role") || "lazy"}';\nglobalThis.displayOnly = '</textarea><script>globalThis.viewerInjected = true</script>';\n// source-search-marker 日本語\n`,
+        );
+      return;
+    }
     if (req.url.startsWith("/pdf-page")) {
       pdfRequestCookies.push(req.headers.cookie || "");
       const account = req.headers.cookie?.includes("pdf_user=account-a")
@@ -196,6 +225,9 @@ async function startTestServer() {
     },
     get responseHits() {
       return responseHits;
+    },
+    get scriptHits() {
+      return scriptHits;
     },
     get releaseFixture() {
       return releaseFixture;

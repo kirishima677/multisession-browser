@@ -27,6 +27,8 @@ const { createNetworkCapture } = require("./network-capture");
 const { createTestTools } = require("./test-tools");
 const { createBrowserLibrary } = require("./browser-library");
 const { createLibraryWindow } = require("./library-window");
+const { createPageDebugging } = require("./page-debugging");
+const { createScriptWindow } = require("./script-window");
 
 if (process.env.MSB_USER_DATA)
   app.setPath("userData", path.resolve(process.env.MSB_USER_DATA));
@@ -47,6 +49,7 @@ let win,
   stateRevision = 0;
 let pageActions, apiTabs, terminalTabs, memoryMonitor, updateChecker;
 let protection, authManager, capture, testTools, browserLibrary, libraryWindow;
+let scriptWindow;
 const getWindow = () => win,
   getConfig = () => config;
 const persist = () => store.save(config);
@@ -117,6 +120,7 @@ const command = createBrowserCommands({
   getApiTabs: () => apiTabs,
   getTerminalTabs: () => terminalTabs,
   getTestTools: () => testTools,
+  getScriptWindow: () => scriptWindow,
   getMemoryMonitor: () => memoryMonitor,
   getUpdateChecker: () => updateChecker,
   openExternal: (url) => shell.openExternal(url),
@@ -157,6 +161,7 @@ function publish() {
   if (win && !win.isDestroyed()) win.webContents.send("browser:state", state());
   testTools?.publish();
   libraryWindow?.publish();
+  scriptWindow?.publish();
 }
 async function confirm(message, detail) {
   const result = await dialog.showMessageBox(win, {
@@ -241,8 +246,10 @@ app.whenReady().then(async () => {
         : contents.getTitle() || t?.title || "タブ",
     };
   };
+  const debugging = createPageDebugging();
   capture = createNetworkCapture({
     describe,
+    debugging,
     publish: () => testTools?.publish(),
   });
   authManager = createAuthManager({
@@ -267,6 +274,14 @@ app.whenReady().then(async () => {
     auth: authManager,
     capture,
     protection,
+    securePreferences,
+    installContextMenu: controls.installContextMenu,
+    activateSource: workspace.activateSource,
+  });
+  scriptWindow = createScriptWindow({
+    getTabs: () => workspace.tabs,
+    getSessions: () => config.sessions,
+    debugging,
     securePreferences,
     installContextMenu: controls.installContextMenu,
     activateSource: workspace.activateSource,
@@ -360,6 +375,7 @@ app.on("before-quit", (event) => {
   capture?.stop();
   testTools?.close();
   libraryWindow?.close();
+  scriptWindow?.close();
   if (!quitReady && browserLibrary) {
     event.preventDefault();
     if (!quitting) {

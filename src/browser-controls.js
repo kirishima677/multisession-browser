@@ -118,6 +118,7 @@ function createBrowserControls({
         fullscreen: () =>
           getWindow().setFullScreen(!getWindow().isFullScreen()),
         tools: (page) => safe(() => runCommand("open-test-tools", { page }))(),
+        scripts: safe(() => runCommand("open-scripts")),
         devtools,
         checkUpdates: () => {
           shortcut("app-info");
@@ -419,6 +420,10 @@ function createBrowserControls({
               label: "DevTools",
               accelerator: "CmdOrCtrl+Alt+I",
               click: devtools,
+            },
+            {
+              label: "JavaScript一覧…",
+              click: () => runCommand("open-scripts"),
             },
             { type: "separator" },
             { role: "togglefullscreen" },

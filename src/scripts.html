@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>JavaScript一覧</title>
+    <link rel="stylesheet" href="scripts.css" />
+    <script src="scripts.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <span class="eyebrow">TEST WORKSPACE</span>
+        <h1>JavaScript一覧 <span class="badge">閲覧</span></h1>
+      </div>
+      <p>読み込まれたファイルを、対象タブのまま確認。</p>
+    </header>
+    <section class="target-bar" aria-label="対象ページ">
+      <label class="target-label"
+        >対象タブ<select id="target-tab" aria-label="対象タブ"></select
+      ></label>
+      <button id="refresh">一覧を更新</button
+      ><button id="activate-tab">対象タブを表示</button>
+      <p id="target-url"></p>
+    </section>
+    <p id="viewer-error" class="notice error" role="alert" hidden></p>
+    <p id="viewer-message" class="notice" role="status" hidden></p>
+    <main>
+      <aside>
+        <div class="list-heading">
+          <h2>読み込んだファイル</h2>
+          <span id="file-count">0件</span>
+        </div>
+        <input
+          id="file-filter"
+          aria-label="ファイル名・URLの検索"
+          placeholder="ファイル名・URLで絞り込み"
+          type="search"
+          maxlength="512"
+        />
+        <div id="file-list" aria-label="JavaScriptファイル一覧"></div>
+        <p class="list-help">
+          HTTP(S)の外部JavaScriptが対象です。動的に追加されたファイルも表示します。最大500件。
+        </p>
+      </aside>
+      <section class="source-panel" aria-label="コード閲覧">
+        <div class="source-heading">
+          <div>
+            <h2 id="source-name">ファイルを選択</h2>
+            <p id="source-url">左の一覧からJavaScriptを選んでください。</p>
+          </div>
+          <div class="source-actions">
+            <button id="copy-url" disabled>URLをコピー</button
+            ><button id="copy-source" disabled>コードをコピー</button>
+          </div>
+        </div>
+        <div class="search-bar">
+          <input
+            id="code-query"
+            aria-label="コード内の検索"
+            placeholder="コード内を検索"
+            type="search"
+            maxlength="512"
+          /><span id="match-count" role="status"></span
+          ><button id="previous-match" aria-label="前の一致箇所" disabled>
+            ↑</button
+          ><button id="next-match" aria-label="次の一致箇所" disabled>↓</button
+          ><label><input id="wrap-lines" type="checkbox" />折り返す</label>
+        </div>
+        <div class="code-area">
+          <textarea
+            id="source-code"
+            aria-label="JavaScriptのコード"
+            readonly
+            spellcheck="false"
+            wrap="off"
+            placeholder="コードはここに表示されます。"
+          ></textarea>
+          <div id="source-empty">ファイルを選択するとコードを表示します。</div>
+        </div>
+        <footer>
+          <span id="source-meta">本文は選択時に取得します。</span
+          ><span>表示上限 2 MiB · 読み取り専用</span>
+        </footer>
+      </section>
+    </main>
+  </body>
+</html>

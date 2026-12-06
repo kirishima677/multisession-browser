@@ -12,6 +12,7 @@ function createBrowserCommands({
   getApiTabs,
   getTerminalTabs,
   getTestTools,
+  getScriptWindow,
   getMemoryMonitor,
   getUpdateChecker,
   openExternal,
@@ -33,6 +34,9 @@ function createBrowserCommands({
         break;
       case "open-library":
         getLibraryWindow().open(p.page || "history");
+        break;
+      case "open-scripts":
+        await getScriptWindow().open(p.id || workspace.activeId);
         break;
       case "save-bookmark":
         await getBrowserLibrary().saveBookmark(p);

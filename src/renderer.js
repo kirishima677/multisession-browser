@@ -79,6 +79,7 @@ $("#open-auth").addEventListener("click", () =>
 $("#open-network").addEventListener("click", () =>
   invoke("open-test-tools", { page: "network" }),
 );
+$("#open-scripts").addEventListener("click", () => invoke("open-scripts"));
 $("#new-terminal").addEventListener("click", () =>
   dialogs.newTabModal(false, "terminal"),
 );
