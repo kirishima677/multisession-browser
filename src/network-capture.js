@@ -1,5 +1,5 @@
 const { createResponseStore, MAX_BODY } = require("./response-store");
-function createNetworkCapture({ describe, publish }) {
+function createNetworkCapture({ describe, publish, debugging }) {
   const store = createResponseStore(),
     tracked = new Map();
   let recording = false,
@@ -19,15 +19,11 @@ function createNetworkCapture({ describe, publish }) {
   async function attach(item) {
     if (!recording || item.contents.isDestroyed()) return;
     try {
-      if (!item.contents.debugger.isAttached()) {
-        item.contents.debugger.attach("1.3");
-        item.owned = true;
-      } else if (!item.owned) {
-        item.error = "別のデバッグ接続を利用中のため記録できません。";
-        changed();
-        return;
+      if (!item.lease?.attached) {
+        item.lease?.release();
+        item.lease = debugging.acquire(item.contents);
       }
-      await item.contents.debugger.sendCommand("Network.enable", {
+      await item.lease.sendCommand("Network.enable", {
         maxTotalBufferSize: 5 * MAX_BODY,
         maxResourceBufferSize: MAX_BODY,
         maxPostDataSize: 0,
@@ -46,7 +42,7 @@ function createNetworkCapture({ describe, publish }) {
       contents,
       sessionId,
       pending: new Map(),
-      owned: false,
+      lease: null,
       active: false,
       error: "",
     };
@@ -127,7 +123,8 @@ function createNetworkCapture({ describe, publish }) {
     contents.debugger.on("message", message);
     contents.debugger.on("detach", () => {
       item.active = false;
-      item.owned = false;
+      item.lease?.release();
+      item.lease = null;
       item.pending.clear();
       if (recording && !contents.isDestroyed())
         item.error = "デバッグ接続が切断され、このタブの記録は停止しました。";
@@ -154,12 +151,8 @@ function createNetworkCapture({ describe, publish }) {
         for (const item of tracked.values()) {
           item.active = false;
           item.pending.clear();
-          if (item.owned && !item.contents.isDestroyed()) {
-            try {
-              item.contents.debugger.detach();
-            } catch {}
-          }
-          item.owned = false;
+          item.lease?.release();
+          item.lease = null;
           item.error = "";
         }
       publish();
@@ -202,12 +195,7 @@ function createNetworkCapture({ describe, publish }) {
     stop: () => {
       recording = false;
       clearTimeout(notification);
-      for (const item of tracked.values())
-        if (item.owned && !item.contents.isDestroyed()) {
-          try {
-            item.contents.debugger.detach();
-          } catch {}
-        }
+      for (const item of tracked.values()) item.lease?.release();
     },
   };
 }

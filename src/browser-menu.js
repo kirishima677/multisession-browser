@@ -104,6 +104,7 @@ function browserMenuTemplate(state, actions) {
       submenu: [
         item("auth-tools", "JWT・トークン…", () => actions.tools("auth")),
         item("response-tools", "応答検索…", () => actions.tools("network")),
+        item("script-tools", "JavaScript一覧…", actions.scripts),
         item("devtools", "DevTools", actions.devtools, state.hasTab),
       ],
     },

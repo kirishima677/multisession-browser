@@ -20,6 +20,11 @@ test("browser menu exposes history and bookmarks and disables page-only actions 
   );
   assert.ok(items.find((i) => i.id === "history-menu"));
   assert.ok(items.find((i) => i.id === "bookmarks-menu"));
+  assert.ok(
+    items
+      .find((i) => i.id === "testing-tools")
+      .submenu.find((i) => i.id === "script-tools"),
+  );
   assert.equal(
     items
       .find((i) => i.id === "bookmarks-menu")

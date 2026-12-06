@@ -1,6 +1,6 @@
 # テストの構成と実行方法
 
-このディレクトリは単体テスト、実Electronでの操作テスト、共通の準備処理に分けています。アプリ本体のコードと保存形式は変更せず、既存の単体36件・操作30件を保っています。
+このディレクトリは単体テスト45件、実Electronでの操作テスト32件、共通の準備処理に分けています。
 
 ## ディレクトリ
 
@@ -50,6 +50,7 @@ npm run test:e2e -- --list
 | メモリ、アプリ情報、更新確認 | `e2e/runtime.spec.js` |
 | パスキーの非対応処理、JWT、旧Cookieの暗号化移行 | `e2e/authentication.spec.js` |
 | Web/API応答の横断検索 | `e2e/network.spec.js` |
+| JavaScriptの一覧・コード閲覧、通信監視の共有 | `e2e/scripts.spec.js` |
 | 履歴、ブックマーク | `e2e/browser-library.spec.js` |
 | Web/API/CLI混在時の終了・再表示 | `e2e/lifecycle.spec.js` |
 
