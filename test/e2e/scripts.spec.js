@@ -78,7 +78,11 @@ test("JavaScript viewer lists already-loaded modules, shows code safely without 
         .find((c) => c.getURL().endsWith("/src/scripts.html"));
       contents.focus();
       for (const type of ["keyDown", "keyUp"])
-        contents.sendInputEvent({ type, keyCode: "F", modifiers: ["meta"] });
+        contents.sendInputEvent({
+          type,
+          keyCode: "F",
+          modifiers: [process.platform === "darwin" ? "meta" : "control"],
+        });
     });
     await expect(viewer.locator("#code-query")).toBeFocused();
     await expect(viewer.locator("#match-count")).toHaveText("1 / 1");

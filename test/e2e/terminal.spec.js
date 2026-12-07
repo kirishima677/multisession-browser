@@ -36,7 +36,9 @@ test("CLI tabs run an interactive PTY, resize, split, restore without executing 
         typeof apiClient,
       ]),
     ).toEqual(["undefined", "undefined", "undefined"]);
-    await expect.poll(() => terminalText(cli)).toMatch(/%\s/);
+    await expect
+      .poll(() => terminalText(cli))
+      .toMatch(process.platform === "darwin" ? /%\s/ : /[$#]\s/);
     const sampled = await command(shell, "sample-memory");
     expect(sampled.memory.cliProcesses).toBeGreaterThan(0);
     await typeCLI(cli, 'printf "PTY_RESULT_%s\\n" "$((6*7))"');
@@ -129,7 +131,9 @@ test("CLI tabs run an interactive PTY, resize, split, restore without executing 
           (await cli.evaluate(() => terminalAPI.invoke("state"))).phase,
       )
       .toBe("running");
-    await expect.poll(() => terminalText(cli)).toMatch(/%\s/);
+    await expect
+      .poll(() => terminalText(cli))
+      .toMatch(process.platform === "darwin" ? /%\s/ : /[$#]\s/);
     await typeCLI(cli, "/bin/sleep 30 & echo CHILD_PID:$!");
     await expect.poll(() => terminalText(cli)).toMatch(/CHILD_PID:\d+/);
     const childPID = Number(

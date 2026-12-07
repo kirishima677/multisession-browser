@@ -178,22 +178,29 @@ test("macOS browser isolates sessions, shares tabs, persists logins, resets and 
       false,
     );
     expect(state.worksets[0].tabs).toHaveLength(3);
-    // Cmd-W/window close lifecycle must not leave invisible remote contents behind.
+    // Window close must not leave invisible contents behind on either OS.
+    const appProcess = application.process();
     await shell.close();
-    await expect
-      .poll(() =>
-        application.evaluate(
-          ({ webContents }) =>
-            webContents
-              .getAllWebContents()
-              .filter(
-                (c) =>
-                  c.getType() === "window" || c.getType() === "browserView",
-              ).length,
-        ),
-      )
-      .toBe(0);
-    await application.evaluate(({ app }) => app.emit("activate"));
+    if (process.platform === "darwin") {
+      await expect
+        .poll(() =>
+          application.evaluate(
+            ({ webContents }) =>
+              webContents
+                .getAllWebContents()
+                .filter(
+                  (c) =>
+                    c.getType() === "window" || c.getType() === "browserView",
+                ).length,
+          ),
+        )
+        .toBe(0);
+      await application.evaluate(({ app }) => app.emit("activate"));
+    } else {
+      await expect.poll(() => appProcess.exitCode).not.toBe(null);
+      application = null;
+      application = (await launch(directory)).application;
+    }
     await expect
       .poll(() =>
         application.windows().some((p) => p.url().endsWith("/src/index.html")),
@@ -260,12 +267,12 @@ test("four roles remain independent and macOS keyboard shortcuts control the hos
       contents.sendInputEvent({
         type: "keyDown",
         keyCode: "L",
-        modifiers: ["meta"],
+        modifiers: [process.platform === "darwin" ? "meta" : "control"],
       });
       contents.sendInputEvent({
         type: "keyUp",
         keyCode: "L",
-        modifiers: ["meta"],
+        modifiers: [process.platform === "darwin" ? "meta" : "control"],
       });
     });
     await expect(
@@ -282,12 +289,12 @@ test("four roles remain independent and macOS keyboard shortcuts control the hos
       contents.sendInputEvent({
         type: "keyDown",
         keyCode: "T",
-        modifiers: ["meta"],
+        modifiers: [process.platform === "darwin" ? "meta" : "control"],
       });
       contents.sendInputEvent({
         type: "keyUp",
         keyCode: "T",
-        modifiers: ["meta"],
+        modifiers: [process.platform === "darwin" ? "meta" : "control"],
       });
     });
     await expect(shell.getByRole("dialog")).toBeVisible();

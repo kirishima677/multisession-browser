@@ -223,12 +223,12 @@ test("history captures SPA visits, skips local tools and private-session persist
       contents.sendInputEvent({
         type: "keyDown",
         keyCode: "D",
-        modifiers: ["meta"],
+        modifiers: [process.platform === "darwin" ? "meta" : "control"],
       });
       contents.sendInputEvent({
         type: "keyUp",
         keyCode: "D",
-        modifiers: ["meta"],
+        modifiers: [process.platform === "darwin" ? "meta" : "control"],
       });
     });
     await expect(shell.locator("#modal-title")).toHaveText(

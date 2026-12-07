@@ -8,6 +8,20 @@ export function createRuntimeView({ getState }) {
   }
   function renderRuntime() {
     if (!getState()?.appInfo) return;
+    const { platform, shortcuts, terminalShortcuts } = getState().appInfo;
+    document.body.dataset.platform = platform;
+    const active = getState().tabs.find((t) => t.id === getState().activeId);
+    const currentShortcuts =
+      active?.kind === "terminal" ? terminalShortcuts : shortcuts;
+    for (const node of document.querySelectorAll("[data-shortcut]"))
+      node.textContent =
+        currentShortcuts[node.dataset.shortcut] ||
+        shortcuts[node.dataset.shortcut] ||
+        "";
+    $("#address").placeholder =
+      `URLまたは検索キーワード（${shortcuts.address}）`;
+    $("#reload").title = `再読み込み ${shortcuts.reload}`;
+    $("#devtools").title = `DevToolsを開く ${shortcuts.devtools}`;
     $("#app-info").textContent = `v${getState().appInfo.version}`;
     const m = getState().memory,
       limit = getState().preferences.memoryWarningMiB;
@@ -59,8 +73,8 @@ export function createRuntimeView({ getState }) {
         : "このページをブックマーク",
     );
     $("#bookmark-page").title = page?.bookmark
-      ? "ブックマークを編集 ⌘D"
-      : "このページをブックマーク ⌘D";
+      ? `ブックマークを編集 ${shortcuts["bookmark-page"]}`
+      : `このページをブックマーク ${shortcuts["bookmark-page"]}`;
     const update = getState().update;
     $("#update-notice").hidden = update?.status !== "available";
     $("#update-notice-text").textContent = update?.message || "";
@@ -70,7 +84,7 @@ export function createRuntimeView({ getState }) {
     );
     if ($("#runtime-memory"))
       $("#runtime-memory").textContent = m?.sampledAt
-        ? `RSS合計の目安：${formatMemory(m.bytes)} / ${m.processes}プロセス（CLI ${m.cliProcesses}）。約3秒ごとに更新。共有メモリの重複を含むため、アクティビティモニタの表示とは異なります。${m.error}`
+        ? `RSS合計の目安：${formatMemory(m.bytes)} / ${m.processes}プロセス（CLI ${m.cliProcesses}）。約3秒ごとに更新。共有メモリの重複を含むため、OSのシステムモニターの表示とは異なります。${m.error}`
         : "計測中…";
     if ($("#update-message"))
       $("#update-message").textContent =

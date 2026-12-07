@@ -1,5 +1,6 @@
 const { test: base, expect, _electron: electron } = require("@playwright/test");
 const path = require("node:path");
+const fs = require("node:fs");
 const { startTestServer } = require("./test-server");
 const repositoryRoot = path.resolve(__dirname, "../..");
 const appVersion = require(path.join(repositoryRoot, "package.json")).version;
@@ -7,6 +8,27 @@ const appVersion = require(path.join(repositoryRoot, "package.json")).version;
 function createBrowserHarness(testServer, testInfo) {
   const { baseURL } = testServer;
   async function launch(directory, options = {}) {
+    let entry = repositoryRoot;
+    if (
+      process.platform === "linux" &&
+      !options.executablePath &&
+      !process.env.MSB_EXECUTABLE
+    ) {
+      entry = path.join(directory, "test-app");
+      fs.mkdirSync(entry, { recursive: true });
+      fs.writeFileSync(
+        path.join(entry, "package.json"),
+        JSON.stringify({
+          name: "multisession-browser",
+          version: appVersion,
+          main: "index.js",
+        }),
+      );
+      fs.writeFileSync(
+        path.join(entry, "index.js"),
+        `require(${JSON.stringify(path.join(repositoryRoot, "test/helpers/linux-entry.js"))});`,
+      );
+    }
     const application = await electron.launch({
       ...(options.executablePath || process.env.MSB_EXECUTABLE
         ? {
@@ -14,13 +36,14 @@ function createBrowserHarness(testServer, testInfo) {
               options.executablePath || process.env.MSB_EXECUTABLE,
             args: [],
           }
-        : { args: [repositoryRoot] }),
+        : { args: [entry] }),
       env: {
         ...process.env,
         MSB_USER_DATA: directory,
         MSB_UPDATE_URL: `${baseURL}/test-update/latest`,
-        SHELL: "/bin/zsh",
+        SHELL: process.platform === "darwin" ? "/bin/zsh" : "/bin/bash",
         ZDOTDIR: directory,
+        ...options.env,
       },
     });
     try {

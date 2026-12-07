@@ -10,6 +10,7 @@ const {
 const { pageURL } = require("./browser-library");
 const { browserMenuTemplate } = require("./browser-menu");
 const { contextMenuTemplate } = require("./context-menu");
+const { shortcutAction, shortcutBindings } = require("./shortcuts");
 
 function createBrowserControls({
   getWindow,
@@ -212,70 +213,44 @@ function createBrowserControls({
     getWindow().webContents.send("browser:shortcut", name);
   }
   function installKeyboard(contents) {
+    const kind = () => workspace.originatingTab(contents)?.kind || "web";
+    const updateMenu = () =>
+      contents.setIgnoreMenuShortcuts(
+        process.platform !== "darwin" && kind() === "terminal",
+      );
+    contents.on("focus", updateMenu);
+    contents.on("blur", () => contents.setIgnoreMenuShortcuts(false));
     contents.on("before-input-event", (event, input) => {
-      if (
-        input.type !== "keyDown" ||
-        !(process.platform === "darwin" ? input.meta : input.control)
-      )
-        return;
-      const key = input.key.toLowerCase();
-      let action;
-      if (!input.alt && !input.shift && key === "f")
-        action = () =>
-          getPageActions().openFind(
-            contents === getWindow()?.webContents
-              ? workspace.current()?.view.webContents
-              : contents,
-          );
-      if (!input.alt && !input.shift && key === "p")
-        action = () => {
-          const target =
-            contents === getWindow()?.webContents
-              ? workspace.current()?.view.webContents
-              : contents;
-          if (target) getPageActions().printPage(target);
-        };
-      if (!input.alt && !input.shift && key === "l")
-        action = () => shortcut("address");
-      if (!input.alt && !input.shift && key === "d")
-        action = () => shortcut("bookmark-page");
-      if (
-        !input.alt &&
-        !input.shift &&
-        ((process.platform === "darwin" && key === "y") ||
-          (process.platform !== "darwin" && key === "h"))
-      )
-        action = () => getLibraryWindow().open("history");
-      if (!input.alt && input.shift && key === "o")
-        action = () => getLibraryWindow().open("bookmarks");
-      if (!input.alt && ["+", "=", "-", "0"].includes(key))
-        action = () => {
-          if (workspace.current()?.kind !== "terminal")
-            zoomPage(key === "0" ? "reset" : key === "-" ? "out" : "in");
-        };
-      if (!input.alt && !input.shift && key === "t")
-        action = () => shortcut("new-tab");
-      if (!input.alt && input.shift && key === "s")
-        action = () => shortcut("save-workset");
-      if (input.alt && !input.shift && key === "i") action = devtools;
-      if (!input.alt && !input.shift && key === "r")
-        action = () => {
-          if (workspace.current()?.kind !== "terminal")
-            workspace.current()?.view.webContents.reload();
-        };
-      if (!input.alt && !input.shift && key === "w")
-        action = () => {
-          const child = BrowserWindow.fromWebContents(contents);
-          if (child && child !== getWindow()) child.close();
-          else if (!workspace.overlay) runCommand("close-tab");
-        };
-      if (action) {
-        event.preventDefault();
-        action();
-      }
+      updateMenu();
+      const action = shortcutAction(input, process.platform, kind());
+      if (!action) return;
+      event.preventDefault();
+      const target =
+        contents === getWindow()?.webContents
+          ? workspace.current()?.view.webContents
+          : contents;
+      if (action === "find") getPageActions().openFind(target);
+      else if (action === "print" && target) getPageActions().printPage(target);
+      else if (action === "history" || action === "bookmarks")
+        getLibraryWindow().open(action);
+      else if (action === "devtools") devtools();
+      else if (action === "copy") contents.copy();
+      else if (action === "paste") contents.paste();
+      else if (action.startsWith("zoom-")) {
+        if (workspace.current()?.kind !== "terminal") zoomPage(action.slice(5));
+      } else if (action === "reload") {
+        if (workspace.current()?.kind !== "terminal")
+          workspace.current()?.view.webContents.reload();
+      } else if (action === "close-tab") {
+        const child = BrowserWindow.fromWebContents(contents);
+        if (child && child !== getWindow()) child.close();
+        else if (!workspace.overlay) runCommand("close-tab");
+      } else shortcut(action);
     });
   }
   function installMenu() {
+    const bindings = shortcutBindings();
+    const accelerator = (action) => bindings[action].accelerator;
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([
         {
@@ -289,12 +264,16 @@ function createBrowserControls({
                 getUpdateChecker().check();
               },
             },
-            { type: "separator" },
-            { role: "services" },
-            { type: "separator" },
-            { role: "hide" },
-            { role: "hideOthers" },
-            { role: "unhide" },
+            ...(process.platform === "darwin"
+              ? [
+                  { type: "separator" },
+                  { role: "services" },
+                  { type: "separator" },
+                  { role: "hide" },
+                  { role: "hideOthers" },
+                  { role: "unhide" },
+                ]
+              : []),
             { type: "separator" },
             { role: "quit" },
           ],
@@ -304,22 +283,22 @@ function createBrowserControls({
           submenu: [
             {
               label: "新しいターミナルタブ",
-              accelerator: "CmdOrCtrl+Alt+J",
+              accelerator: accelerator("new-terminal-tab"),
               click: () => shortcut("new-terminal-tab"),
             },
             {
               label: "新しいAPIタブ",
-              accelerator: "CmdOrCtrl+Alt+T",
+              accelerator: accelerator("new-api-tab"),
               click: () => shortcut("new-api-tab"),
             },
             {
               label: "新しいタブ",
-              accelerator: "CmdOrCtrl+T",
+              accelerator: accelerator("new-tab"),
               click: () => shortcut("new-tab"),
             },
             {
               label: "タブを閉じる",
-              accelerator: "CmdOrCtrl+W",
+              accelerator: accelerator("close-tab"),
               click: () => {
                 const focused = BrowserWindow.getFocusedWindow();
                 if (focused && focused !== getWindow()) focused.close();
@@ -328,7 +307,7 @@ function createBrowserControls({
             },
             {
               label: "印刷…",
-              accelerator: "CmdOrCtrl+P",
+              accelerator: accelerator("print"),
               click: () => {
                 const target = getPageActions().focusedContents(
                   workspace.current()?.view.webContents,
@@ -338,7 +317,7 @@ function createBrowserControls({
             },
             {
               label: "作業セットを保存",
-              accelerator: "CmdOrCtrl+Shift+S",
+              accelerator: accelerator("save-workset"),
               click: () => shortcut("save-workset"),
             },
           ],
@@ -361,7 +340,7 @@ function createBrowserControls({
           submenu: [
             {
               label: "履歴をすべて表示…",
-              accelerator: process.platform === "darwin" ? "Cmd+Y" : "Ctrl+H",
+              accelerator: accelerator("history"),
               click: () => getLibraryWindow().open("history"),
             },
           ],
@@ -371,12 +350,12 @@ function createBrowserControls({
           submenu: [
             {
               label: "このページをブックマーク…",
-              accelerator: "CmdOrCtrl+D",
+              accelerator: accelerator("bookmark-page"),
               click: () => shortcut("bookmark-page"),
             },
             {
               label: "ブックマークを管理…",
-              accelerator: "CmdOrCtrl+Shift+O",
+              accelerator: accelerator("bookmarks"),
               click: () => getLibraryWindow().open("bookmarks"),
             },
           ],
@@ -395,7 +374,7 @@ function createBrowserControls({
             { type: "separator" },
             {
               label: "ページ内を検索…",
-              accelerator: "CmdOrCtrl+F",
+              accelerator: accelerator("find"),
               click: () =>
                 getPageActions().openFind(
                   getPageActions().focusedContents(
@@ -405,12 +384,12 @@ function createBrowserControls({
             },
             {
               label: "URLを入力",
-              accelerator: "CmdOrCtrl+L",
+              accelerator: accelerator("address"),
               click: () => shortcut("address"),
             },
             {
               label: "再読み込み",
-              accelerator: "CmdOrCtrl+R",
+              accelerator: accelerator("reload"),
               click: () => {
                 if (workspace.current()?.kind !== "terminal")
                   workspace.current()?.view.webContents.reload();
@@ -418,7 +397,7 @@ function createBrowserControls({
             },
             {
               label: "DevTools",
-              accelerator: "CmdOrCtrl+Alt+I",
+              accelerator: accelerator("devtools"),
               click: devtools,
             },
             {
@@ -429,7 +408,7 @@ function createBrowserControls({
             { role: "togglefullscreen" },
           ],
         },
-        { role: "windowMenu" },
+        ...(process.platform === "darwin" ? [{ role: "windowMenu" }] : []),
       ]),
     );
   }

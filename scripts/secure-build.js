@@ -9,7 +9,9 @@ module.exports = async (context) => {
         )
       : path.join(
           context.appOutDir,
-          context.packager.appInfo.productFilename +
+          (context.electronPlatformName === "linux"
+            ? context.packager.executableName
+            : context.packager.appInfo.productFilename) +
             (context.electronPlatformName === "win32" ? ".exe" : ""),
         );
   await flipFuses(target, {

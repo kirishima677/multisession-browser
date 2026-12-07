@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { terminalDefinition } = require("./runtime-model");
 const { terminate } = require("./process-tree");
+const { resolveShell } = require("./terminal-shell");
 function createTerminalTabs({
   tabs,
   window,
@@ -54,9 +55,7 @@ function createTerminalTabs({
     try {
       if (!fs.statSync(t.terminal.cwd).isDirectory())
         throw new Error("起動フォルダが存在しません。");
-      const shell = process.env.SHELL || "/bin/zsh";
-      if (!path.isAbsolute(shell) || !fs.statSync(shell).isFile())
-        throw new Error("ログインシェルが見つかりません。");
+      const shell = resolveShell();
       const env = {
         ...process.env,
         TERM: "xterm-256color",

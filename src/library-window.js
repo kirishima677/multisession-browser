@@ -1,6 +1,7 @@
 const { BrowserWindow, ipcMain, dialog } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { shortcutLabels } = require("./shortcuts");
 function createLibraryWindow({
   library,
   getSessions,
@@ -17,6 +18,7 @@ function createLibraryWindow({
     return {
       revision: ++revision,
       context,
+      shortcuts: shortcutLabels(),
       sessions: getSessions().map(({ id, name, color }) => ({
         id,
         name,

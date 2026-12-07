@@ -25,7 +25,7 @@
         ><button id="open-network" class="subtle">応答検索</button>
         <button id="open-scripts" class="subtle">JavaScript一覧</button>
         <button id="save-workset" class="subtle">
-          構成を保存 <kbd>⌘⇧S</kbd>
+          構成を保存 <kbd data-shortcut="save-workset"></kbd>
         </button>
       </div>
     </header>
@@ -75,7 +75,7 @@
       <button
         id="reload"
         class="icon"
-        title="再読み込み ⌘R"
+        title="再読み込み"
         aria-label="再読み込み"
       >
         ↻
@@ -87,13 +87,13 @@
           aria-label="URLまたは検索キーワード"
           spellcheck="false"
           autocomplete="off"
-          placeholder="URLまたは検索キーワード（⌘L）"
+          placeholder="URLまたは検索キーワード"
         />
       </form>
       <button
         id="bookmark-page"
         class="bookmark-star"
-        title="このページをブックマーク ⌘D"
+        title="このページをブックマーク"
         aria-label="このページをブックマーク"
         disabled
       >
@@ -113,7 +113,7 @@
       >
         ◫ 分割
       </button>
-      <button id="devtools" class="devtools" title="DevToolsを開く ⌘⌥I">
+      <button id="devtools" class="devtools" title="DevToolsを開く">
         &lt;/&gt; DevTools
       </button>
       <button
@@ -161,7 +161,7 @@
           </div>
         </div>
         <button id="focus-address" class="primary">
-          URLを入力して始める <kbd>⌘L</kbd>
+          URLを入力して始める <kbd data-shortcut="address"></kbd>
         </button>
         <p class="welcome-foot">
           保存セッションは次回も利用可能。一時セッションは終了時にリセット。
@@ -186,8 +186,9 @@
       >
         メモリ計測中…</button
       ><span class="footer-shortcuts"
-        >新しいタブ ⌘T <span>·</span> DevTools ⌘⌥I</span
-      >
+        >新しいタブ <span data-shortcut="new-tab"></span>
+        <span>·</span> DevTools <span data-shortcut="devtools"></span
+      ></span>
     </footer>
     <dialog id="modal">
       <form id="modal-form">

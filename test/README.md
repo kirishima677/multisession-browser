@@ -1,6 +1,6 @@
 # テストの構成と実行方法
 
-このディレクトリは単体テスト45件、実Electronでの操作テスト32件、共通の準備処理に分けています。
+このディレクトリは単体テスト53件、実Electronでの操作テスト34件、共通の準備処理に分けています。Linux固有の2件はMacではスキップします。
 
 ## ディレクトリ
 
@@ -24,7 +24,7 @@ npm run test:e2e
 
 `npm test` は `unit/*.test.js` を、`npm run test:e2e` は `e2e/*.spec.js` を実行します。単体テストはファイル間を直列に実行し、従来の実行条件を保ちます。操作テストも `workers: 1` を維持します。ネイティブウィンドウのフォーカス、キーボード、CLI等を扱うため、今回の整理では並列化していません。
 
-操作テストにはログイン中のmacOSデスクトップと、暗号化を利用できる開発用Electronが必要です。`secure:dev` はそのCookie暗号化設定を準備します。OSが鍵へのアクセス確認を求めた場合は、Mac上で確認します。
+操作テストにはデスクトップ環境と、暗号化を利用できる開発用Electronが必要です。`secure:dev` はそのCookie暗号化設定を準備します。OSが鍵へのアクセス確認を求めた場合は、OS上で確認します。LinuxのD-Bus・鍵管理・Xvfbを用意する方法は [Linux版の利用と検証](../docs/linux-support.md) を参照してください。
 
 ## 機能を指定して実行する
 
@@ -51,6 +51,7 @@ npm run test:e2e -- --list
 | パスキーの非対応処理、JWT、旧Cookieの暗号化移行 | `e2e/authentication.spec.js` |
 | Web/API応答の横断検索 | `e2e/network.spec.js` |
 | JavaScriptの一覧・コード閲覧、通信監視の共有 | `e2e/scripts.spec.js` |
+| LinuxのシェルCtrl操作、実際の鍵管理と不在時のデータ保護 | `e2e/linux.spec.js` |
 | 履歴、ブックマーク | `e2e/browser-library.spec.js` |
 | Web/API/CLI混在時の終了・再表示 | `e2e/lifecycle.spec.js` |
 
