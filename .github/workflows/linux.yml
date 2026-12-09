@@ -1,0 +1,66 @@
+name: Linux Ubuntu x64
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      USE_SYSTEM_FPM: "true"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install build and desktop dependencies
+        run: |
+          sudo bash scripts/linux/install-dependencies.sh
+          sudo gem install fpm --no-document
+          npm ci
+          npm run secure:dev
+      - name: Allow namespaces for the test executable on Ubuntu AppArmor
+        run: |
+          if sudo aa-status --enabled; then
+            sudo tee /etc/apparmor.d/msb-ci-electron >/dev/null <<EOF
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile msb-ci-electron "${GITHUB_WORKSPACE}/node_modules/electron/dist/electron" flags=(unconfined) {
+            userns,
+          }
+          EOF
+            sudo apparmor_parser --replace /etc/apparmor.d/msb-ci-electron
+          fi
+      - name: Unit and desktop tests
+        run: npm run test:linux
+      - name: Build and install deb
+        run: |
+          npm run dist:linux
+          sudo apt-get install -y ./dist/*-linux-amd64.deb
+          (cd dist && sha256sum *.deb > SHA256SUMS)
+      - name: Test the installed application with native renderer sandbox
+        run: bash scripts/linux/test-session.sh --installed '/opt/Multisession Browser/multisession-browser'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ubuntu-x64
+          path: |
+            dist/*.deb
+            dist/SHA256SUMS
+            test-results/
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Remove the temporary test AppArmor profile
+        if: always()
+        run: |
+          if [ -f /etc/apparmor.d/msb-ci-electron ]; then
+            sudo apparmor_parser --remove /etc/apparmor.d/msb-ci-electron || true
+            sudo rm -f /etc/apparmor.d/msb-ci-electron
+          fi

@@ -61,9 +61,13 @@ test("address focus selects the URL while later clicks and dragging allow editin
       host.sendInputEvent({
         type: "keyDown",
         keyCode: "L",
-        modifiers: ["meta"],
+        modifiers: [process.platform === "darwin" ? "meta" : "control"],
       });
-      host.sendInputEvent({ type: "keyUp", keyCode: "L", modifiers: ["meta"] });
+      host.sendInputEvent({
+        type: "keyUp",
+        keyCode: "L",
+        modifiers: [process.platform === "darwin" ? "meta" : "control"],
+      });
     });
     await expect(address).toBeFocused();
     expect(await selection()).toEqual({ start: 0, end: url.length });

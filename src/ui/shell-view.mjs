@@ -109,7 +109,7 @@ export function createShellView({
     $("#reload").disabled = active?.kind === "terminal";
     $("#address").title =
       active?.kind === "api"
-        ? "APIタブ内のURL欄で編集します（⌘L）"
+        ? `APIタブ内のURL欄で編集します（${getState().appInfo.shortcuts.address}）`
         : active?.kind === "terminal"
           ? "ターミナルの起動フォルダ"
           : "";
@@ -140,7 +140,10 @@ export function createShellView({
         ? { x: event.clientX, y: event.clientY }
         : null;
   });
-  address.addEventListener("focus", () => address.select());
+  address.addEventListener("focus", () => {
+    // Pointer selection is resolved on release, so a first drag can select text.
+    if (!addressPress) address.select();
+  });
   address.addEventListener("mouseup", (event) => {
     if (
       addressPress &&

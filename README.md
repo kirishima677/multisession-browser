@@ -1,6 +1,6 @@
 # Multisession Browser
 
-タブごとにセッションを割り当て、同じサイトを複数アカウントで同時に操作する、macOS向けのテスト用ブラウザです。Electron / Chromiumを使用しています。
+タブごとにセッションを割り当て、同じサイトを複数アカウントで同時に操作するテスト用ブラウザです。macOSに加え、Linux（Ubuntu LTS向けdeb）に試験対応しています。Electron / Chromiumを使用しています。Linuxの導入・ビルド・制約は [Linux版の利用と検証](docs/linux-support.md) を参照してください。
 
 ## できること
 
@@ -13,7 +13,7 @@
 - **応答の横断検索**：Web/APIタブの応答本文をテキスト検索し、元タブへの移動・ID等の選択コピー。
 - **JavaScript一覧（試験実装）**：独立したウィンドウでWebタブの外部JSを一覧・コード表示。ファイルの絞り込み、コード内検索、コピーができます。
 - **認証情報の暗号化**：Cookie値と、明示保存した手入力トークンをOSの鍵で保護。
-- **CLIタブ**：Macのログインシェルを対話操作。Web/APIタブと一緒に並べ替え・左右分割できます。
+- **CLIタブ**：OSのログインシェルを対話操作。Web/APIタブと一緒に並べ替え・左右分割できます。
 - **メモリと更新確認**：使用量の目安・しきい値警告、バージョン表示、起動時の更新チェック。
 - **APIタブ**：セッションのログイン状態でHTTPリクエストを送り、Web画面と左右に並べて確認できます。
 - **作業セット**：WebタブのURL・APIのリクエスト定義・並び順・セッションをまとめて保存、復元できます。
@@ -124,7 +124,7 @@ Macの生成アプリはCookie暗号化設定後にローカルのad-hoc署名�
 
 ### CLIタブ
 
-「＋ CLI」または `⌘⌥J` でセッションを選ぶと、Macのログインシェル（`$SHELL`、未設定時は`/bin/zsh`）を開きます。node-ptyとxterm.jsを使った対話型ターミナルで、Ctrl+C・矢印キー・色表示・サイズ変更に対応します。Web/APIタブと同じタブ列で管理し、並び替え・左右分割できます。
+「＋ CLI」またはMacの `⌘⌥J`、Linuxの `Ctrl+Shift+J` でセッションを選ぶと、OSのログインシェルを開きます。実行可能な `$SHELL` を優先し、利用できなければMacではzsh、Linuxではbash・shを選びます。node-ptyとxterm.jsを使った対話型ターミナルで、Ctrl+C・矢印キー・色表示・サイズ変更に対応します。Web/APIタブと同じタブ列で管理し、並び替え・左右分割できます。
 
 CLIのセッション名は整理用のラベルです。**CLIはこのMacのユーザー権限で動き、ブラウザのCookieやセッションの分離は引き継ぎません。** CLI同士も同じユーザーのファイル・環境を扱います。
 
@@ -317,9 +317,9 @@ npm run secure:dev
 npm run test:e2e
 ```
 
-E2Eテストは実際のElectronを起動するため、ログイン中のmacOSデスクトップが必要です。外部のサービスにはアクセスせず、ローカルのHTTPサーバーと専用の一時プロファイルを使用します。
+E2Eテストは実際のElectronを起動するため、Macではログイン中のデスクトップが必要です。LinuxではD-Bus・鍵管理と画面環境を用意します。外部のサービスにはアクセスせず、ローカルのHTTPサーバーと専用の一時プロファイルを使用します。
 
-単体45件を `test/unit/`、操作32件を `test/e2e/`、共通の準備処理を `test/helpers/` に分けています。機能別のファイルと個別実行の方法は [テストの構成と実行方法](test/README.md) を参照してください。
+単体53件を `test/unit/`、操作34件を `test/e2e/`、共通の準備処理を `test/helpers/` に分けています。Linux固有の2件はMacではスキップします。機能別のファイルと個別実行の方法は [テストの構成と実行方法](test/README.md) を参照してください。
 
 生成したアプリに対しても同じE2Eを実行できます（Apple Siliconの例）：
 
@@ -350,6 +350,7 @@ ElectronのmacOSネイティブパスキーにはコード署名・provisioning 
 - [初期仕様](docs/specification.md)
 - [構成と開発上の注意](docs/architecture.md)
 - [Linux対応の調査結果](docs/linux-support-research.md)
+- [Linux版の利用と検証](docs/linux-support.md)
 - [秘密情報の取り扱いとメモリ管理：実装時の検討メモ](docs/secret-data-handling.md)
 - [検証記録](docs/verification.md)
 - [ローカル署名とキーチェーン継続許可](docs/macos-local-signing.md)

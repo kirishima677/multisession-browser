@@ -2,6 +2,7 @@ const { BrowserWindow, ipcMain, clipboard } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { createScriptInspector } = require("./script-inspector");
+const { shortcutAction } = require("./shortcuts");
 function createScriptWindow({
   getTabs,
   getSessions,
@@ -66,15 +67,7 @@ function createScriptWindow({
       window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       window.webContents.on("will-attach-webview", (e) => e.preventDefault());
       window.webContents.on("before-input-event", (event, input) => {
-        const modifier =
-          process.platform === "darwin" ? input.meta : input.control;
-        if (
-          input.type === "keyDown" &&
-          modifier &&
-          !input.alt &&
-          !input.shift &&
-          input.key.toLowerCase() === "f"
-        ) {
+        if (shortcutAction(input) === "find") {
           event.preventDefault();
           window.webContents.send("scripts:find");
         }

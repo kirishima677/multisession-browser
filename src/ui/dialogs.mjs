@@ -246,7 +246,7 @@ export function createDialogs({
           el(
             "p",
             "help",
-            `Electron ${getState().appInfo.electron} / Chromium ${getState().appInfo.chromium} / macOS ${getState().appInfo.arch}`,
+            `Electron ${getState().appInfo.electron} / Chromium ${getState().appInfo.chromium} / ${getState().appInfo.osName} ${getState().appInfo.arch}`,
           ),
         );
         const measured = el("p", "help");

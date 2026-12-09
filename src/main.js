@@ -29,10 +29,15 @@ const { createBrowserLibrary } = require("./browser-library");
 const { createLibraryWindow } = require("./library-window");
 const { createPageDebugging } = require("./page-debugging");
 const { createScriptWindow } = require("./script-window");
+const { createOSStorage } = require("./os-storage");
+const { platformName, windowChrome } = require("./platform");
+const { shortcutLabels } = require("./shortcuts");
 
 if (process.env.MSB_USER_DATA)
   app.setPath("userData", path.resolve(process.env.MSB_USER_DATA));
 app.setName("Multisession Browser");
+if (process.platform === "linux")
+  app.setDesktopName(require("../package.json").desktopName);
 const primaryInstance = app.requestSingleInstanceLock();
 if (!primaryInstance) app.quit();
 const appIconPath = path.join(__dirname, "..", "assets", "icon.png");
@@ -143,6 +148,10 @@ function runtime() {
       electron: process.versions.electron,
       chromium: process.versions.chrome,
       arch: process.arch,
+      platform: process.platform,
+      osName: platformName(),
+      shortcuts: shortcutLabels(),
+      terminalShortcuts: shortcutLabels(process.platform, "terminal"),
     },
     preferences: config.preferences,
     memory: memoryMonitor?.get() || null,
@@ -182,8 +191,7 @@ function createWindow() {
     minHeight: 640,
     title: app.name,
     icon: appIconPath,
-    titleBarStyle: "hiddenInset",
-    trafficLightPosition: { x: 18, y: 20 },
+    ...windowChrome(),
     backgroundColor: "#f5f6fa",
     webPreferences: {
       ...securePreferences,
@@ -231,8 +239,9 @@ app.whenReady().then(async () => {
     workspace.passkeyUnavailable(event.sender);
   });
   installBrowserIPC({ ipcMain, getWindow, shellURL, command, publish });
+  const osStorage = createOSStorage(safeStorage);
   protection = createProtection({
-    safeStorage,
+    safeStorage: osStorage,
     directory: app.getPath("userData"),
   });
   await protection.init();
@@ -300,7 +309,7 @@ app.whenReady().then(async () => {
   }
   browserLibrary = createBrowserLibrary({
     directory: app.getPath("userData"),
-    safeStorage,
+    safeStorage: osStorage,
     canPersist: () => protection.status().persistentAllowed,
     getSessions: () => config.sessions,
     publish: () => {

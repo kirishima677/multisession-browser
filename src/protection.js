@@ -147,7 +147,7 @@ function createProtection({
       if (error.message === "OS_KEY_TIMEOUT") {
         state.available = false;
         state.message =
-          "OSの鍵管理への確認待ちのため、一時セッションで起動しました。既存データは維持しています。Macの確認を完了してからアプリを再起動してください。";
+          "OSの鍵管理への確認待ちのため、一時セッションで起動しました。既存データは維持しています。OS側の確認を完了してからアプリを再起動してください。";
       } else
         state.message =
           "保存トークンまたは保護設定を読み込めませんでした。元のファイルを維持し、一時セッションで動作します。";

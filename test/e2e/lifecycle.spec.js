@@ -5,7 +5,7 @@ const path = require("node:path");
 const { apiPage, apiCommand } = require("../helpers/api");
 const { cliPage } = require("../helpers/terminal");
 
-test("closing a mixed workspace cancels API traffic, stops its CLI and closes popups before macOS reactivation", async ({
+test("closing a mixed workspace cancels API traffic, stops its CLI and closes popups before platform-specific shutdown and restart", async ({
   browserHarness,
   testServer,
 }) => {
@@ -33,7 +33,7 @@ test("closing a mixed workspace cancels API traffic, stops its CLI and closes po
     await command(shell, "navigate", { url: `${baseURL}/mixed-origin` });
     const page = await site(application, "/mixed-origin");
     await page.evaluate(() => {
-      document.cookie = "mixed_workspace=retained; Path=/";
+      document.cookie = "mixed_workspace=retained; Max-Age=3600; Path=/";
       window.open("/mixed-popup");
     });
     await site(application, "/mixed-popup");
@@ -55,6 +55,7 @@ test("closing a mixed workspace cancels API traffic, stops its CLI and closes po
     await apiCommand(api, "send", { draft: { url: `${baseURL}${route}` } });
     await expect.poll(() => requested).toBe(true);
     expect((await apiCommand(api, "state")).running).toBe(true);
+    const appProcess = application.process();
     await shell.close();
     await expect.poll(() => disconnected).toBe(true);
     await expect
@@ -68,18 +69,24 @@ test("closing a mixed workspace cancels API traffic, stops its CLI and closes po
         }
       })
       .toBe(true);
-    await expect
-      .poll(() =>
-        application.evaluate(
-          ({ webContents }) =>
-            webContents
-              .getAllWebContents()
-              .filter((c) => ["window", "browserView"].includes(c.getType()))
-              .length,
-        ),
-      )
-      .toBe(0);
-    await application.evaluate(({ app }) => app.emit("activate"));
+    if (process.platform === "darwin") {
+      await expect
+        .poll(() =>
+          application.evaluate(
+            ({ webContents }) =>
+              webContents
+                .getAllWebContents()
+                .filter((c) => ["window", "browserView"].includes(c.getType()))
+                .length,
+          ),
+        )
+        .toBe(0);
+      await application.evaluate(({ app }) => app.emit("activate"));
+    } else {
+      await expect.poll(() => appProcess.exitCode).not.toBe(null);
+      application = null;
+      application = (await launch(directory)).application;
+    }
     await expect
       .poll(() =>
         application.windows().some((p) => p.url().endsWith("/src/index.html")),

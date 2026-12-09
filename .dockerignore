@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!playwright.config.js
+!src/
+!src/**
+!assets/
+!assets/icon.png
+!scripts/
+!scripts/**
+!test/
+!test/**

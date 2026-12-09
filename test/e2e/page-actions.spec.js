@@ -287,12 +287,12 @@ test("page find navigates matches, saves a single web archive and requests non-s
       contents.sendInputEvent({
         type: "keyDown",
         keyCode: "F",
-        modifiers: ["meta"],
+        modifiers: [process.platform === "darwin" ? "meta" : "control"],
       });
       contents.sendInputEvent({
         type: "keyUp",
         keyCode: "F",
-        modifiers: ["meta"],
+        modifiers: [process.platform === "darwin" ? "meta" : "control"],
       });
     });
     await expect

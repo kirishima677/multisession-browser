@@ -120,7 +120,7 @@ function renderItems() {
     empty.textContent =
       kind === "history"
         ? "履歴はありません。Webページを開くとここに記録します。"
-        : "ブックマークはありません。ページの☆または⌘Dから追加できます。";
+        : `ブックマークはありません。ページの☆または${state.shortcuts["bookmark-page"]}から追加できます。`;
     parent.append(empty);
     return;
   }

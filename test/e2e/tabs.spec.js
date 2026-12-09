@@ -196,6 +196,25 @@ test("dropping tabs into left or right creates live split panes with isolated se
       for (const c of webContents.getAllWebContents())
         if (c.isDevToolsOpened()) c.closeDevTools();
     });
+    // On Linux, a child can receive native focus only in an active parent window.
+    await application.evaluate(({ BrowserWindow }) => {
+      const main = BrowserWindow.getAllWindows().find((w) =>
+        w.webContents.getURL().endsWith("/src/index.html"),
+      );
+      main.show();
+      main.focus();
+    });
+    await expect
+      .poll(() =>
+        application.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows().some(
+            (w) =>
+              w.webContents.getURL().endsWith("/src/index.html") &&
+              w.isFocused(),
+          ),
+        ),
+      )
+      .toBe(true);
     // Clicking/focusing either native page updates the host toolbar's target.
     await application.evaluate(({ webContents }) =>
       webContents
