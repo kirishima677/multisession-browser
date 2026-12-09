@@ -42,12 +42,43 @@ Node.js 24系とnpmを使用します。CLI用のnode-ptyをビルドするた�
 ```sh
 sudo apt install build-essential python3 pkg-config libgtk-3-0t64 libnss3 libgbm1 libasound2t64 libsecret-1-0 procps
 npm ci
-npm start
 ```
+
+Ubuntu 24.04以降では、次のAppArmor設定も確認してから `npm start` を実行します。
 
 依存部品のインストール処理の許可は、`package.json` の `allowScripts` に記載しています。node-ptyは使用するバージョンを指定して許可しています。依存部品を更新する際は、新しいバージョンの処理を確認して許可を更新します。[npmのインストール処理の管理](https://docs.npmjs.com/cli/commands/npm-install-scripts/)
 
 Linuxのシェルは、実行可能な `SHELL` を優先し、利用できなければ `/bin/bash`、`/bin/sh` の順で選びます。プロセス管理とメモリ集計にはprocpsのpsを使用します。
+
+### UbuntuでSUID sandboxのエラーが出る場合
+
+`npm start` で `The SUID sandbox helper binary was found, but is not configured correctly` と表示される場合、UbuntuのAppArmorによるユーザー名前空間の制限が原因になることがあります。CIでは開発用のプロファイル、debではインストール時のプロファイルを用意しています。ソースから起動する場合も、このElectronの実行ファイルに限定して設定します。
+
+`npm ci` の完了後、リポジトリのルートで次を実行してください。`sudo` は `/etc/apparmor.d/` への設定保存と読み込みに使用します。アプリ自体は通常ユーザーで起動します。
+
+```sh
+electron_executable="$(realpath node_modules/electron/dist/electron)"
+sudo tee /etc/apparmor.d/msb-dev-electron >/dev/null <<EOF
+abi <abi/4.0>,
+include <tunables/global>
+profile msb-dev-electron "$electron_executable" flags=(unconfined) {
+  userns,
+}
+EOF
+sudo apparmor_parser --replace /etc/apparmor.d/msb-dev-electron
+npm start
+```
+
+この設定は指定したパスの実行ファイルにユーザー名前空間の利用を許可し、Chromium自身のsandboxを維持します。OS全体のAppArmor設定は変更しません。リポジトリを移動した場合は、新しい場所で設定し直してください。同じ場所で依存部品を再インストールした場合は設定が維持されます。
+
+開発環境を削除して設定も不要になった場合は、次の順で解除できます。
+
+```sh
+sudo apparmor_parser --remove /etc/apparmor.d/msb-dev-electron
+sudo rm /etc/apparmor.d/msb-dev-electron
+```
+
+この手順はChromium上流の[開発ビルド向けAppArmor設定](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md)に基づきます。実際のUbuntuデスクトップでの反映と起動は、利用する環境で確認してください。
 
 ## Dockerでテストする
 
