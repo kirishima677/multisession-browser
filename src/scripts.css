@@ -121,6 +121,67 @@ select {
   background: #eef1ff;
   color: #4253a7;
 }
+.project-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 24px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+.project-bar > div {
+  flex: 1;
+  min-width: 0;
+}
+.project-bar strong {
+  display: block;
+  font-size: 11px;
+}
+#project-path {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 11px;
+}
+.project-bar button {
+  font-size: 11px;
+}
+.local-bar {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 0 16px 12px;
+}
+.local-bar label {
+  flex: 1;
+  min-width: 150px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.local-actions {
+  display: flex;
+  gap: 6px;
+}
+.local-actions button {
+  font-size: 11px;
+}
+#open-vscode {
+  background: #626fff;
+  color: white;
+}
+#local-message {
+  width: 100%;
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.6;
+}
 .notice.error {
   background: #fff0ed;
   color: #a24235;

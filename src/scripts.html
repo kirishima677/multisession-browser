@@ -27,6 +27,14 @@
       ><button id="activate-tab">対象タブを表示</button>
       <p id="target-url"></p>
     </section>
+    <section class="project-bar" aria-label="ローカルプロジェクト">
+      <div>
+        <strong>ローカルプロジェクト</strong
+        ><span id="project-path">未選択</span>
+      </div>
+      <button id="choose-project">フォルダを選択</button>
+      <button id="clear-project" disabled>設定を解除</button>
+    </section>
     <p id="viewer-error" class="notice error" role="alert" hidden></p>
     <p id="viewer-message" class="notice" role="status" hidden></p>
     <main>
@@ -57,6 +65,22 @@
             <button id="copy-url" disabled>URLをコピー</button
             ><button id="copy-source" disabled>コードをコピー</button>
           </div>
+        </div>
+        <div class="local-bar" aria-label="対応するローカルファイル">
+          <label
+            >対応するローカルファイル<select
+              id="local-file"
+              aria-label="対応するローカルファイル"
+              disabled
+            ></select
+          ></label>
+          <div class="local-actions">
+            <button id="choose-local-file" disabled>ファイルを指定</button
+            ><button id="open-vscode" disabled>VS Codeで開く</button>
+          </div>
+          <p id="local-message" role="status">
+            プロジェクトフォルダとJavaScriptを選択してください。
+          </p>
         </div>
         <div class="search-bar">
           <input

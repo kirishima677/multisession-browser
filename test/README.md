@@ -1,6 +1,6 @@
 # テストの構成と実行方法
 
-このディレクトリは単体テスト53件、実Electronでの操作テスト34件、共通の準備処理に分けています。Linux固有の2件はMacではスキップします。
+このディレクトリは単体テスト60件、実Electronでの操作テスト36件、共通の準備処理に分けています。Linux固有の2件はMacではスキップします。
 
 ## ディレクトリ
 
@@ -50,7 +50,7 @@ npm run test:e2e -- --list
 | メモリ、アプリ情報、更新確認 | `e2e/runtime.spec.js` |
 | パスキーの非対応処理、JWT、旧Cookieの暗号化移行 | `e2e/authentication.spec.js` |
 | Web/API応答の横断検索 | `e2e/network.spec.js` |
-| JavaScriptの一覧・コード閲覧、通信監視の共有 | `e2e/scripts.spec.js` |
+| JavaScriptの一覧・コード閲覧、VS Codeへの受け渡しと対応の保存、通信監視の共有 | `e2e/scripts.spec.js` |
 | LinuxのシェルCtrl操作、実際の鍵管理と不在時のデータ保護 | `e2e/linux.spec.js` |
 | 履歴、ブックマーク | `e2e/browser-library.spec.js` |
 | Web/API/CLI混在時の終了・再表示 | `e2e/lifecycle.spec.js` |
@@ -76,6 +76,8 @@ HTTPサーバーのカウンターや更新応答はテストごとに新しく�
 アプリデータには必ず専用の一時フォルダを `MSB_USER_DATA` として渡します。通常利用のプロファイルは使いません。更新確認先もローカルHTTPサーバーへ差し替えます。
 
 実際の通信、Cookie、暗号化、WebContents、CLIは既存どおり実物で検証します。ダイアログの応答やクリップボード等の一部はテスト内で置き換え、業務データや利用者のクリップボードに触れないようにしています。テストを通すために送信元認可や暗号化を無効化する設定は加えません。
+
+VS Code連携の操作テストでは、OSのファイル選択結果と `shell.openExternal` を置き換えます。実際の一時ファイルを検索・保存し、正しい `vscode://file` URLの受け渡し、起動失敗の案内、画面遷移時のキャンセルを確認します。通常利用のVS Codeウィンドウは開きません。OSのURL関連付けと実際のVS Codeでの表示は、利用する環境で確認してください。
 
 ## スクリーンショットと失敗時の情報
 

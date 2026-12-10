@@ -288,6 +288,7 @@ app.whenReady().then(async () => {
     activateSource: workspace.activateSource,
   });
   scriptWindow = createScriptWindow({
+    directory: app.getPath("userData"),
     getTabs: () => workspace.tabs,
     getSessions: () => config.sessions,
     debugging,

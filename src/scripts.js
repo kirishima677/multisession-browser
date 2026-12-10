@@ -4,6 +4,10 @@ let state,
   selectedRequestId,
   documentKey = "",
   request = 0,
+  localRequest = 0,
+  localResult,
+  localBusy = false,
+  projectBusy = false,
   matches = [],
   matchIndex = -1;
 async function invoke(action, payload = {}) {
@@ -28,6 +32,7 @@ function clearSource(message = "ファイルを選択するとコードを表示
   $("#source-empty").hidden = false;
   $("#copy-url").disabled = true;
   $("#copy-source").disabled = true;
+  clearLocal();
   searchCode();
 }
 function renderFiles() {
@@ -70,6 +75,7 @@ function renderFiles() {
 }
 function render(next) {
   if (state && next.revision < state.revision) return;
+  const oldRoot = state?.project?.root;
   state = next;
   const key = `${state.selectedId}:${state.generation}`;
   const selected = state.files.find((f) => f.id === selectedId);
@@ -91,7 +97,16 @@ function render(next) {
     target?.url || "Webタブを開いてから選択してください。";
   $("#refresh").disabled = !target;
   $("#activate-tab").disabled = !target;
-  notice("#viewer-error", state.error);
+  $("#project-path").textContent =
+    state.project.root || "このサイトで使うフォルダを選択してください。";
+  $("#project-path").title = state.project.root || "";
+  $("#choose-project").disabled =
+    projectBusy || !/^https?:\/\//.test(target?.url || "");
+  $("#choose-project").textContent = state.project.root
+    ? "フォルダを変更"
+    : "フォルダを選択";
+  $("#clear-project").disabled = projectBusy || !state.project.root;
+  notice("#viewer-error", state.error || state.project.error);
   notice(
     "#viewer-message",
     state.limited
@@ -99,6 +114,7 @@ function render(next) {
       : "",
   );
   renderFiles();
+  if (oldRoot !== state.project.root && selectedId) loadLocal();
 }
 async function showSource(file) {
   clearSource("コードを取得中…");
@@ -110,6 +126,7 @@ async function showSource(file) {
   $("#source-url").title = file.url;
   $("#copy-url").disabled = false;
   renderFiles();
+  loadLocal();
   try {
     const result = await invoke("source", { id: file.id });
     if (request !== current) return;
@@ -123,6 +140,74 @@ async function showSource(file) {
   } catch (error) {
     if (request !== current) return;
     $("#source-empty").textContent = error.message;
+  }
+}
+function localControls() {
+  $("#local-file").disabled = localBusy || !localResult?.candidates.length;
+  $("#choose-local-file").disabled =
+    localBusy || !selectedId || !state?.project.root;
+  $("#open-vscode").disabled = localBusy || !$("#local-file").value;
+}
+function clearLocal() {
+  localRequest++;
+  localBusy = false;
+  localResult = undefined;
+  $("#local-file").replaceChildren(new Option("対応するファイルを選択", ""));
+  $("#local-message").textContent =
+    "プロジェクトフォルダとJavaScriptを選択してください。";
+  localControls();
+}
+function renderLocal(result) {
+  localResult = result;
+  localBusy = false;
+  $("#local-file").replaceChildren(
+    new Option(
+      result.candidates.length > 1
+        ? "候補から選択してください"
+        : "対応するファイルを選択",
+      "",
+    ),
+    ...result.candidates.map(
+      (file) =>
+        new Option(
+          `${file.relative}${file.remembered ? "（指定済み）" : ""}`,
+          file.id,
+        ),
+    ),
+  );
+  if (result.candidates.length === 1)
+    $("#local-file").value = result.candidates[0].id;
+  $("#local-message").textContent = [
+    result.message,
+    result.candidates.length
+      ? "パスを確認してVS Codeで開いてください。"
+      : result.root
+        ? "同名ファイルが見つかりません。「ファイルを指定」で対応するソースを選べます。"
+        : "ローカルプロジェクトを選択してください。",
+    result.limited
+      ? "検索範囲の上限に達しました。見つからない場合はファイルを指定してください。"
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  localControls();
+}
+async function loadLocal() {
+  const id = selectedId,
+    run = ++localRequest;
+  localBusy = true;
+  localControls();
+  $("#local-message").textContent = "対応するファイルを検索中…";
+  try {
+    const result = await invoke("local-find", { id });
+    if (run === localRequest && id === selectedId) renderLocal(result);
+  } catch (error) {
+    if (run !== localRequest) return;
+    localBusy = false;
+    localResult = undefined;
+    $("#local-file").replaceChildren(new Option("対応するファイルを選択", ""));
+    $("#local-message").textContent = error.message;
+    localControls();
   }
 }
 function searchCode() {
@@ -161,6 +246,7 @@ function highlightMatch(focus = true) {
 }
 function handle(action) {
   return async () => {
+    notice("#viewer-error", "");
     try {
       await action();
     } catch (error) {
@@ -213,6 +299,70 @@ $("#copy-url").addEventListener(
 $("#copy-source").addEventListener(
   "click",
   handle(() => invoke("copy-source", { id: selectedId })),
+);
+for (const [button, action] of [
+  ["#choose-project", "choose-project"],
+  ["#clear-project", "clear-project"],
+]) {
+  $(button).addEventListener(
+    "click",
+    handle(async () => {
+      projectBusy = true;
+      render(state);
+      try {
+        const result = await invoke(action);
+        if (!result.canceled) render(result);
+      } finally {
+        projectBusy = false;
+        render(state);
+      }
+    }),
+  );
+}
+$("#local-file").addEventListener("change", localControls);
+$("#choose-local-file").addEventListener(
+  "click",
+  handle(async () => {
+    const id = selectedId,
+      run = ++localRequest,
+      previous = localResult;
+    localBusy = true;
+    localControls();
+    try {
+      const result = await invoke("local-choose", { id });
+      if (run !== localRequest || selectedId !== id) return;
+      if (!result.canceled) renderLocal(result);
+      else if (previous) renderLocal(previous);
+    } finally {
+      if (run === localRequest) {
+        localBusy = false;
+        localControls();
+      }
+    }
+  }),
+);
+$("#open-vscode").addEventListener(
+  "click",
+  handle(async () => {
+    const id = selectedId,
+      run = ++localRequest;
+    localBusy = true;
+    localControls();
+    try {
+      const result = await invoke("local-open", {
+        id,
+        candidateId: $("#local-file").value,
+      });
+      if (run === localRequest && selectedId === id)
+        $("#local-message").textContent =
+          `VS Codeに渡しました：${result.relative}`;
+    } finally {
+      if (run === localRequest) {
+        localBusy = false;
+        localControls();
+      }
+    }
+  }),
 );
 window.scriptViewer.onFind(() => {
   $("#code-query").focus();
