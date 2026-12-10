@@ -2,6 +2,7 @@ const { test, expect, command } = require("../helpers/electron");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { vscodeURL } = require("../../src/script-projects");
 const {
   toolsPage,
   toolCommand,
@@ -37,6 +38,235 @@ async function addLazyScript(page) {
       }),
   );
 }
+
+test("JavaScript local candidates open the selected file in VS Code and remember the project after restart", async ({
+  browserHarness,
+  testServer,
+}, testInfo) => {
+  const directory = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "msb-vscode-")),
+  );
+  const project = path.join(directory, "project # 日本語"),
+    localFile = path.join(project, "src", "script-fixture.js");
+  fs.mkdirSync(path.dirname(localFile), { recursive: true });
+  fs.mkdirSync(path.join(project, "other"));
+  fs.writeFileSync(localFile, "// local, never overwrite");
+  fs.writeFileSync(
+    path.join(project, "other", "script-fixture.js"),
+    "// other",
+  );
+  let application;
+  try {
+    let launched = await browserHarness.launch(directory);
+    application = launched.application;
+    await command(launched.shell, "navigate", {
+      url: `${testServer.baseURL}/script-page-a`,
+    });
+    await browserHarness.site(application, "/script-page-a");
+    await application.evaluate(({ dialog, shell }, project) => {
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [project],
+      });
+      globalThis.editorURLs = [];
+      shell.openExternal = async (url) => {
+        globalThis.editorURLs.push(url);
+      };
+    }, project);
+    await command(launched.shell, "open-scripts");
+    let viewer = await viewerPage(application);
+    await viewer.locator("#choose-project").click();
+    await expect(viewer.locator("#project-path")).toHaveText(project);
+    await viewer
+      .locator(".file")
+      .filter({ hasText: "script-fixture.js" })
+      .click();
+    await expect(viewer.locator("#local-file option")).toHaveCount(3);
+    await expect(viewer.locator("#open-vscode")).toBeDisabled();
+    expect(await application.evaluate(() => globalThis.editorURLs)).toEqual([]);
+    await viewer
+      .locator("#local-file")
+      .selectOption({ label: path.join("src", "script-fixture.js") });
+    const id = (await viewerCommand(viewer, "state")).files.find(
+      (f) => f.name === "script-fixture.js",
+    ).id;
+    expect(
+      (
+        await viewerCommand(viewer, "local-open", {
+          id,
+          candidateId: localFile,
+        })
+      ).error,
+    ).toContain("選択し直");
+    await viewer.locator("#open-vscode").click();
+    await expect(viewer.locator("#local-message")).toContainText(
+      "VS Codeに渡しました",
+    );
+    expect(await application.evaluate(() => globalThis.editorURLs)).toEqual([
+      vscodeURL(localFile),
+    ]);
+    expect(fs.readFileSync(localFile, "utf8")).toBe(
+      "// local, never overwrite",
+    );
+    await viewer.screenshot({
+      path: testInfo.outputPath("javascript-vscode.png"),
+    });
+    await application.close();
+    application = null;
+    launched = await browserHarness.launch(directory);
+    application = launched.application;
+    await command(launched.shell, "navigate", {
+      url: `${testServer.baseURL}/script-page-a`,
+    });
+    await browserHarness.site(application, "/script-page-a");
+    await command(launched.shell, "open-scripts");
+    viewer = await viewerPage(application);
+    await expect(viewer.locator("#project-path")).toHaveText(project);
+    await viewer
+      .locator(".file")
+      .filter({ hasText: "script-fixture.js" })
+      .click();
+    await expect(viewer.locator("#local-file option")).toHaveCount(2);
+    await expect(viewer.locator("#local-file option").last()).toHaveText(
+      /src.*指定済み/,
+    );
+    await expect(viewer.locator("#open-vscode")).toBeEnabled();
+    await viewer.locator("#clear-project").click();
+    await expect(viewer.locator("#project-path")).toContainText(
+      "フォルダを選択",
+    );
+    await expect(viewer.locator("#open-vscode")).toBeDisabled();
+    expect(fs.readFileSync(localFile, "utf8")).toBe(
+      "// local, never overwrite",
+    );
+  } finally {
+    if (application) await application.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("JavaScript manual file mapping rejects outside paths and cancels dialogs after navigation", async ({
+  browserHarness,
+  testServer,
+}) => {
+  const directory = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "msb-vscode-manual-")),
+  );
+  const project = path.join(directory, "project"),
+    source = path.join(project, "元コード #?.tsx"),
+    outside = path.join(directory, "outside.js");
+  fs.mkdirSync(project);
+  fs.writeFileSync(source, "// original source");
+  fs.writeFileSync(outside, "// outside project");
+  let application;
+  try {
+    const launched = await browserHarness.launch(directory);
+    application = launched.application;
+    await command(launched.shell, "navigate", {
+      url: `${testServer.baseURL}/script-page-a`,
+    });
+    await browserHarness.site(application, "/script-page-a");
+    await application.evaluate(
+      ({ dialog, shell }, files) => {
+        globalThis.localDialogFile = files.project;
+        globalThis.editorURLs = [];
+        dialog.showOpenDialog = async () => ({
+          canceled: false,
+          filePaths: [globalThis.localDialogFile],
+        });
+        shell.openExternal = async (url) => {
+          globalThis.editorURLs.push(url);
+        };
+      },
+      { project },
+    );
+    await command(launched.shell, "open-scripts");
+    const viewer = await viewerPage(application);
+    await viewer.locator("#choose-project").click();
+    await viewer.locator(".file").filter({ hasText: "script-module" }).click();
+    await expect(viewer.locator("#local-message")).toContainText(
+      "同名ファイルが見つかりません",
+    );
+    await application.evaluate(
+      (_electron, file) => (globalThis.localDialogFile = file),
+      outside,
+    );
+    await viewer.locator("#choose-local-file").click();
+    await expect(viewer.locator("#viewer-error")).toContainText(
+      "プロジェクト内",
+    );
+    expect(await application.evaluate(() => globalThis.editorURLs)).toEqual([]);
+    await application.evaluate(
+      (_electron, file) => (globalThis.localDialogFile = file),
+      source,
+    );
+    await viewer.locator("#choose-local-file").click();
+    await expect(viewer.locator("#local-file option").last()).toHaveText(
+      /元コード.*指定済み/,
+    );
+    await application.evaluate(({ shell }) => {
+      shell.openExternal = async () => {
+        throw new Error("no VS Code handler");
+      };
+    });
+    await viewer.locator("#open-vscode").click();
+    await expect(viewer.locator("#viewer-error")).toContainText(
+      "VS Codeを開けませんでした",
+    );
+    await application.evaluate(({ shell }) => {
+      shell.openExternal = async (url) => {
+        globalThis.editorURLs.push(url);
+      };
+    });
+    await viewer.locator("#open-vscode").click();
+    await expect(viewer.locator("#local-message")).toContainText(
+      "VS Codeに渡しました",
+    );
+    expect(await application.evaluate(() => globalThis.editorURLs)).toEqual([
+      vscodeURL(source),
+    ]);
+    await expect(viewer.locator("#viewer-error")).toBeHidden();
+    const oldState = await viewerCommand(viewer, "state");
+    const oldFile = oldState.files.find((f) => f.name === "script-module");
+    const oldCandidate = await viewer.locator("#local-file").inputValue();
+    await application.evaluate(({ dialog }) => {
+      dialog.showOpenDialog = () =>
+        new Promise((resolve) => {
+          globalThis.resolveLocalDialog = resolve;
+        });
+    });
+    await viewer.locator("#choose-local-file").click();
+    await expect
+      .poll(() =>
+        application.evaluate(() => typeof globalThis.resolveLocalDialog),
+      )
+      .toBe("function");
+    await command(launched.shell, "navigate", {
+      url: `${testServer.baseURL}/empty-script-page`,
+    });
+    await expect(viewer.locator("#source-code")).toHaveValue("");
+    await application.evaluate(
+      (_electron, file) =>
+        globalThis.resolveLocalDialog({ canceled: false, filePaths: [file] }),
+      source,
+    );
+    await expect(viewer.locator("#open-vscode")).toBeDisabled();
+    expect(
+      (
+        await viewerCommand(viewer, "local-open", {
+          id: oldFile.id,
+          candidateId: oldCandidate,
+        })
+      ).error,
+    ).toContain("選択し直");
+    expect(
+      await application.evaluate(() => globalThis.editorURLs),
+    ).toHaveLength(1);
+  } finally {
+    if (application) await application.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 test("JavaScript viewer lists already-loaded modules, shows code safely without replay and keeps the chosen tab fixed", async ({
   browserHarness,
